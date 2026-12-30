@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from '../utils/supabase';
 
 const SESSION_STORAGE_KEY = '@kindnesskarma:session';
 const USERS_STORAGE_KEY = '@kindnesskarma:users';
@@ -44,6 +45,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
+    if (supabase) {
+      const client = supabase;
+      const syncSupabaseSession = async () => {
+        try {
+          const { data } = await client.auth.getSession();
+          const authUser = data.session?.user;
+          if (authUser && isMounted) {
+            setUser({
+              id: authUser.id,
+              email: authUser.email ?? '',
+              name:
+                (authUser.user_metadata?.name as string | undefined) ||
+                authUser.email?.split('@')[0] ||
+                'Kindness Member',
+              avatarUrl: authUser.user_metadata?.avatar_url as
+                | string
+                | undefined,
+            });
+          }
+        } finally {
+          if (isMounted) setIsLoading(false);
+        }
+      };
+
+      syncSupabaseSession();
+
+      const {
+        data: { subscription },
+      } = client.auth.onAuthStateChange((_event, session) => {
+        if (!isMounted) return;
+        const authUser = session?.user;
+        if (authUser) {
+          setUser({
+            id: authUser.id,
+            email: authUser.email ?? '',
+            name:
+              (authUser.user_metadata?.name as string | undefined) ||
+              authUser.email?.split('@')[0] ||
+              'Kindness Member',
+            avatarUrl: authUser.user_metadata?.avatar_url as
+              | string
+              | undefined,
+          });
+        } else {
+          setUser(null);
+        }
+      });
+
+      return () => {
+        isMounted = false;
+        subscription.unsubscribe();
+      };
+    }
+
     const restoreSession = async () => {
       try {
         const rawSession = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
@@ -75,6 +130,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async ({ email, password }: LoginPayload) => {
     const normalizedEmail = email.trim().toLowerCase();
+
+    if (supabase) {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+      if (error) throw new Error(error.message);
+      return;
+    }
+
     const users = await readUsers();
     const matched = users.find(
       (item) => item.email.toLowerCase() === normalizedEmail
@@ -98,6 +163,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async ({ name, email, password }: RegisterPayload) => {
     const normalizedEmail = email.trim().toLowerCase();
     const trimmedName = name.trim();
+
+    if (supabase) {
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: { data: { name: trimmedName } },
+      });
+      if (error) throw new Error(error.message);
+      if (data.user) {
+        await supabase.from('profiles').upsert({
+          id: data.user.id,
+          username: trimmedName,
+        });
+      }
+      return;
+    }
+
     const users = await readUsers();
 
     const exists = users.some(
@@ -147,6 +229,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       avatarUrl: trimmedAvatar || undefined,
     };
 
+    if (supabase) {
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { name: trimmedName, avatar_url: trimmedAvatar || null },
+      });
+      if (authError) throw new Error(authError.message);
+
+      await supabase.from('profiles').upsert({
+        id: user.id,
+        username: trimmedName,
+        avatar_url: trimmedAvatar || null,
+        updated_at: new Date().toISOString(),
+      });
+      setUser(updatedUser);
+      return;
+    }
+
     const users = await readUsers();
     const updatedUsers = users.map((item) =>
       item.id === user.id
@@ -163,6 +261,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+      setUser(null);
+      return;
+    }
     await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
     setUser(null);
   };
