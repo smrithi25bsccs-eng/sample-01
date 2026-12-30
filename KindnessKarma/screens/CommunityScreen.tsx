@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_ACTIVITY_POINTS } from '../context/KarmaContext';
 import {
@@ -27,7 +28,27 @@ export interface CommunityActivity {
   description: string;
   category: ChallengeCategory;
   karmaPoints: number;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
 }
+
+const DEFAULT_MAP_REGION = {
+  latitude: 37.7749,
+  longitude: -122.4194,
+  latitudeDelta: 0.045,
+  longitudeDelta: 0.045,
+};
+
+export const CATEGORY_COLORS: Record<ChallengeCategory, string> = {
+  'Helping Others': '#7C3AED',
+  Nature: '#16A34A',
+  Gratitude: '#D97706',
+  Animals: '#EA580C',
+  Community: '#2563EB',
+  Friendship: '#DB2777',
+};
 
 const COMMUNITY_POSTS: CommunityActivity[] = [
   {
@@ -38,6 +59,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Carried heavy grocery bags up two flights of stairs for an elderly neighbor.',
     category: 'Helping Others',
     karmaPoints: 25,
+    location: { latitude: 37.7785, longitude: -122.4242 },
   },
   {
     id: 'comm-2',
@@ -47,6 +69,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Collected two bags of plastic bottles and wrappers along the morning walking trail.',
     category: 'Nature',
     karmaPoints: 30,
+    location: { latitude: 37.7694, longitude: -122.4268 },
   },
   {
     id: 'comm-3',
@@ -56,6 +79,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Handed a handwritten thank-you card to our regular morning bus driver.',
     category: 'Gratitude',
     karmaPoints: 15,
+    location: { latitude: 37.7812, longitude: -122.4125 },
   },
   {
     id: 'comm-4',
@@ -65,6 +89,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Set out a shaded bowl of clean water outside our gate for neighborhood dogs and birds.',
     category: 'Animals',
     karmaPoints: 20,
+    location: { latitude: 37.7662, longitude: -122.4148 },
   },
   {
     id: 'comm-5',
@@ -74,6 +99,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Dropped off 12 gently used novels and children’s books at the local community center.',
     category: 'Community',
     karmaPoints: 40,
+    location: { latitude: 37.7745, longitude: -122.4085 },
   },
   {
     id: 'comm-6',
@@ -83,6 +109,7 @@ const COMMUNITY_POSTS: CommunityActivity[] = [
       'Brought my friend’s favorite iced latte before her big presentation.',
     category: 'Friendship',
     karmaPoints: 20,
+    location: { latitude: 37.7728, longitude: -122.4315 },
   },
 ];
 
@@ -108,13 +135,17 @@ export default function CommunityScreen({ onBack }: CommunityScreenProps) {
         const parsed = JSON.parse(raw) as LoggedKindnessActivity[];
         if (!Array.isArray(parsed)) return;
 
-        const mapped: CommunityActivity[] = parsed.map((item) => ({
+        const mapped: CommunityActivity[] = parsed.map((item, index) => ({
           id: `user-${item.id}`,
           username: user?.name?.trim() || 'You',
           title: item.title,
           description: item.description,
           category: item.category,
           karmaPoints: DEFAULT_ACTIVITY_POINTS,
+          location: {
+            latitude: DEFAULT_MAP_REGION.latitude + (index % 3) * 0.0025,
+            longitude: DEFAULT_MAP_REGION.longitude - (index % 2) * 0.0025,
+          },
         }));
         setUserActivities(mapped);
       } catch {
@@ -199,6 +230,34 @@ export default function CommunityScreen({ onBack }: CommunityScreenProps) {
               );
             })}
           </ScrollView>
+
+          <View style={styles.mapCard} testID="community-map-card">
+            {Platform.OS === 'web' ? (
+              <View style={styles.mapWebFallback}>
+                <Text style={styles.mapWebFallbackText}>
+                  Map view is available on iOS and Android devices (
+                  {filteredActivities.length} activities)
+                </Text>
+              </View>
+            ) : (
+              <MapView
+                style={styles.map}
+                initialRegion={DEFAULT_MAP_REGION}
+                testID="community-map"
+              >
+                {filteredActivities.map((item) => (
+                  <Marker
+                    key={item.id}
+                    coordinate={item.location}
+                    title={item.title}
+                    description={`${item.username} • ${item.category} (+${item.karmaPoints} pts)`}
+                    pinColor={CATEGORY_COLORS[item.category]}
+                    testID={`community-marker-${item.id}`}
+                  />
+                ))}
+              </MapView>
+            )}
+          </View>
 
           <View style={styles.feedList}>
             {filteredActivities.map((item) => (
@@ -304,6 +363,29 @@ const styles = StyleSheet.create({
   },
   filterChipTextSelected: {
     color: colors.white,
+  },
+  mapCard: {
+    height: 220,
+    borderRadius: borderRadius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+  },
+  map: {
+    width: '100%',
+    height: '100%',
+  },
+  mapWebFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  mapWebFallbackText: {
+    fontSize: typography.fontSizes.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   feedList: {
     gap: spacing.sm,
