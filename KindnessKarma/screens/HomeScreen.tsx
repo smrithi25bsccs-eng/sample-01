@@ -78,7 +78,13 @@ export interface HomeScreenProps {
 
 export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
   const { user, logout } = useAuth();
-  const { karmaPoints, isChallengeCompleted, awardChallengePoints } = useKarma();
+  const {
+    karmaPoints,
+    currentStreak,
+    isChallengeCompleted,
+    isChallengeUnlocked,
+    awardChallengePoints,
+  } = useKarma();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<
     ChallengeCategory | 'All'
@@ -93,9 +99,32 @@ export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
   const todaysChallenge =
     filteredChallenges[dayIndex % filteredChallenges.length];
   const isCompleted = isChallengeCompleted(todaysChallenge.id);
+  const isUnlocked = isChallengeUnlocked(todaysChallenge.requiredKarma);
+  const unlockedCount = useMemo(
+    () =>
+      KINDNESS_CHALLENGES.filter((c) => isChallengeUnlocked(c.requiredKarma))
+        .length,
+    [isChallengeUnlocked]
+  );
+  const lockedChallenges = useMemo(
+    () =>
+      KINDNESS_CHALLENGES.filter((c) => !isChallengeUnlocked(c.requiredKarma)),
+    [isChallengeUnlocked]
+  );
+  const progressPercent = Math.round(
+    (unlockedCount / KINDNESS_CHALLENGES.length) * 100
+  );
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'Friend';
 
   const handleCompleteChallenge = async () => {
+    if (!isUnlocked) {
+      Alert.alert(
+        'Challenge Locked',
+        `Earn ${todaysChallenge.requiredKarma} Karma Points to unlock this challenge.`
+      );
+      return;
+    }
+
     const awarded = await awardChallengePoints(
       todaysChallenge.id,
       todaysChallenge.karmaPoints
@@ -193,6 +222,27 @@ export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
           </Text>
         </View>
 
+        <View style={styles.statsRow}>
+          <View style={styles.statCard} testID="streak-card">
+            <Text style={styles.statLabel}>Current Streak</Text>
+            <Text style={styles.statValue} testID="streak-value">
+              {currentStreak} {currentStreak === 1 ? 'day' : 'days'}
+            </Text>
+          </View>
+
+          <View style={styles.statCard} testID="progress-card">
+            <Text style={styles.statLabel}>Unlocked Progress</Text>
+            <Text style={styles.statValue} testID="progress-value">
+              {unlockedCount}/{KINDNESS_CHALLENGES.length}
+            </Text>
+            <View style={styles.progressTrack}>
+              <View
+                style={[styles.progressFill, { width: `${progressPercent}%` }]}
+              />
+            </View>
+          </View>
+        </View>
+
         <View style={styles.quoteCard} testID="daily-quote-card">
           <Text style={styles.sectionEyebrow}>DAILY KINDNESS QUOTE</Text>
           <Text style={styles.quoteText}>&ldquo;{dailyQuote.text}&rdquo;</Text>
@@ -283,24 +333,60 @@ export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
 
             <Pressable
               onPress={handleCompleteChallenge}
-              disabled={isCompleted}
+              disabled={isCompleted || !isUnlocked}
               style={({ pressed }) => [
                 styles.completeButton,
                 isCompleted && styles.completeButtonDone,
-                pressed && !isCompleted && styles.completeButtonPressed,
+                !isUnlocked && styles.completeButtonLocked,
+                pressed && !isCompleted && isUnlocked && styles.completeButtonPressed,
               ]}
               accessibilityRole="button"
               accessibilityLabel={
-                isCompleted ? 'Challenge Completed' : 'Complete Challenge'
+                !isUnlocked
+                  ? `Locked, requires ${todaysChallenge.requiredKarma} Karma Points`
+                  : isCompleted
+                    ? 'Challenge Completed'
+                    : 'Complete Challenge'
               }
               testID="complete-challenge-button"
             >
               <Text style={styles.completeButtonText}>
-                {isCompleted ? 'Challenge Completed ✓' : 'Complete Challenge'}
+                {!isUnlocked
+                  ? `Locked (${todaysChallenge.requiredKarma} pts)`
+                  : isCompleted
+                    ? 'Challenge Completed ✓'
+                    : 'Complete Challenge'}
               </Text>
             </Pressable>
           </View>
         </View>
+
+        {lockedChallenges.length > 0 && (
+          <View style={styles.lockedSection} testID="locked-challenges-section">
+            <Text style={styles.sectionEyebrow}>
+              LOCKED CHALLENGES ({lockedChallenges.length})
+            </Text>
+            {lockedChallenges.slice(0, 4).map((challenge) => (
+              <View
+                key={challenge.id}
+                style={styles.lockedCard}
+                testID={`locked-challenge-${challenge.id}`}
+              >
+                <View style={styles.lockedCardInfo}>
+                  <Text style={styles.lockedCardTitle}>{challenge.title}</Text>
+                  <Text style={styles.lockedCardMeta}>
+                    {challenge.category} • {challenge.difficulty}
+                  </Text>
+                </View>
+                <View style={styles.lockedRequirementPill}>
+                  <Text style={styles.lockedRequirementText}>
+                    {challenge.requiredKarma} pts
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -577,6 +663,84 @@ const styles = StyleSheet.create({
   completeButtonDone: {
     backgroundColor: colors.green,
     opacity: 0.75,
+  },
+  completeButtonLocked: {
+    backgroundColor: colors.textSecondary,
+    opacity: 0.75,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.xs,
+  },
+  statLabel: {
+    fontSize: typography.fontSizes.xs,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.textSecondary,
+  },
+  statValue: {
+    fontSize: typography.fontSizes.lg,
+    fontWeight: typography.fontWeights.bold,
+    color: colors.text,
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.full,
+    overflow: 'hidden',
+    marginTop: spacing.xs,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.green,
+    borderRadius: borderRadius.full,
+  },
+  lockedSection: {
+    gap: spacing.sm,
+  },
+  lockedCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    opacity: 0.85,
+  },
+  lockedCardInfo: {
+    flex: 1,
+    gap: 2,
+    paddingRight: spacing.sm,
+  },
+  lockedCardTitle: {
+    fontSize: typography.fontSizes.sm,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.text,
+  },
+  lockedCardMeta: {
+    fontSize: typography.fontSizes.xs,
+    color: colors.textSecondary,
+  },
+  lockedRequirementPill: {
+    backgroundColor: '#FFF4D6',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.full,
+  },
+  lockedRequirementText: {
+    fontSize: typography.fontSizes.xs,
+    fontWeight: typography.fontWeights.bold,
+    color: '#92400E',
   },
   completeButtonPressed: {
     opacity: 0.9,

@@ -17,21 +17,34 @@ interface StoredKarmaState {
   completedDate: string;
   completedChallengeIds: string[];
   rewardedActivityIds: string[];
+  currentStreak: number;
+  lastActivityDate: string | null;
 }
 
 interface KarmaContextValue {
   karmaPoints: number;
+  currentStreak: number;
   isChallengeCompleted: (challengeId: string) => boolean;
+  isChallengeUnlocked: (requiredKarma: number) => boolean;
   awardChallengePoints: (challengeId: string, points: number) => Promise<boolean>;
   awardActivityPoints: (activityId: string, points?: number) => Promise<boolean>;
 }
 
-function getTodayKey(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+function formatDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function getTodayKey(): string {
+  return formatDateKey(new Date());
+}
+
+function getYesterdayKey(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return formatDateKey(d);
 }
 
 const KarmaContext = createContext<KarmaContextValue | undefined>(undefined);
@@ -39,11 +52,14 @@ const KarmaContext = createContext<KarmaContextValue | undefined>(undefined);
 export function KarmaProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const todayKey = useMemo(() => getTodayKey(), []);
+  const yesterdayKey = useMemo(() => getYesterdayKey(), []);
   const storageKey = `${KARMA_STORAGE_KEY}:${user?.id ?? 'guest'}`;
 
   const [karmaPoints, setKarmaPoints] = useState(0);
   const [completedChallengeIds, setCompletedChallengeIds] = useState<string[]>([]);
   const [rewardedActivityIds, setRewardedActivityIds] = useState<string[]>([]);
+  const [currentStreak, setCurrentStreak] = useState(0);
+  const [lastActivityDate, setLastActivityDate] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -56,6 +72,8 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
             setKarmaPoints(0);
             setCompletedChallengeIds([]);
             setRewardedActivityIds([]);
+            setCurrentStreak(0);
+            setLastActivityDate(null);
           }
           return;
         }
@@ -69,6 +87,16 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
         setRewardedActivityIds(
           Array.isArray(parsed.rewardedActivityIds) ? parsed.rewardedActivityIds : []
         );
+
+        const storedLastDate =
+          typeof parsed.lastActivityDate === 'string' ? parsed.lastActivityDate : null;
+        const storedStreak =
+          typeof parsed.currentStreak === 'number' ? parsed.currentStreak : 0;
+        const isStreakActive =
+          storedLastDate === todayKey || storedLastDate === yesterdayKey;
+
+        setLastActivityDate(storedLastDate);
+        setCurrentStreak(isStreakActive ? storedStreak : 0);
       } catch {
         // Ignore storage read errors
       }
@@ -79,7 +107,7 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, [storageKey, todayKey]);
+  }, [storageKey, todayKey, yesterdayKey]);
 
   const persistState = useCallback(
     async (next: StoredKarmaState) => {
@@ -92,9 +120,24 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
     [storageKey]
   );
 
+  const computeNextStreak = useCallback((): number => {
+    if (lastActivityDate === todayKey) {
+      return Math.max(currentStreak, 1);
+    }
+    if (lastActivityDate === yesterdayKey) {
+      return currentStreak + 1;
+    }
+    return 1;
+  }, [currentStreak, lastActivityDate, todayKey, yesterdayKey]);
+
   const isChallengeCompleted = useCallback(
     (challengeId: string) => completedChallengeIds.includes(challengeId),
     [completedChallengeIds]
+  );
+
+  const isChallengeUnlocked = useCallback(
+    (requiredKarma: number) => karmaPoints >= requiredKarma,
+    [karmaPoints]
   );
 
   const awardChallengePoints = useCallback(
@@ -106,20 +149,27 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
 
       const nextPoints = karmaPoints + points;
       const nextChallengeIds = [...completedChallengeIds, challengeId];
+      const nextStreak = computeNextStreak();
+
       setKarmaPoints(nextPoints);
       setCompletedChallengeIds(nextChallengeIds);
+      setCurrentStreak(nextStreak);
+      setLastActivityDate(todayKey);
 
       await persistState({
         karmaPoints: nextPoints,
         completedDate: todayKey,
         completedChallengeIds: nextChallengeIds,
         rewardedActivityIds,
+        currentStreak: nextStreak,
+        lastActivityDate: todayKey,
       });
 
       return true;
     },
     [
       completedChallengeIds,
+      computeNextStreak,
       karmaPoints,
       persistState,
       rewardedActivityIds,
@@ -139,20 +189,27 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
 
       const nextPoints = karmaPoints + points;
       const nextActivityIds = [...rewardedActivityIds, activityId];
+      const nextStreak = computeNextStreak();
+
       setKarmaPoints(nextPoints);
       setRewardedActivityIds(nextActivityIds);
+      setCurrentStreak(nextStreak);
+      setLastActivityDate(todayKey);
 
       await persistState({
         karmaPoints: nextPoints,
         completedDate: todayKey,
         completedChallengeIds,
         rewardedActivityIds: nextActivityIds,
+        currentStreak: nextStreak,
+        lastActivityDate: todayKey,
       });
 
       return true;
     },
     [
       completedChallengeIds,
+      computeNextStreak,
       karmaPoints,
       persistState,
       rewardedActivityIds,
@@ -164,7 +221,9 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
     <KarmaContext.Provider
       value={{
         karmaPoints,
+        currentStreak,
         isChallengeCompleted,
+        isChallengeUnlocked,
         awardChallengePoints,
         awardActivityPoints,
       }}
