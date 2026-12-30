@@ -1,9 +1,19 @@
 export type ChallengeCategory =
-  | 'Community'
-  | 'Friends & Family'
+  | 'Helping Others'
+  | 'Nature'
   | 'Gratitude'
-  | 'Environment'
-  | 'Self-Kindness';
+  | 'Animals'
+  | 'Community'
+  | 'Friendship';
+
+export const CHALLENGE_CATEGORIES: ChallengeCategory[] = [
+  'Helping Others',
+  'Nature',
+  'Gratitude',
+  'Animals',
+  'Community',
+  'Friendship',
+];
 
 export type ChallengeDifficulty = 'Easy' | 'Medium' | 'Hard';
 
@@ -43,7 +53,7 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Hold the Door & Smile',
     description:
       'Take an extra moment to hold the door open and offer a warm smile to someone behind you.',
-    category: 'Community',
+    category: 'Helping Others',
     difficulty: 'Easy',
     karmaPoints: 10,
     isCompleted: false,
@@ -52,8 +62,8 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     id: 'challenge-4',
     title: 'Check In on Someone Quiet',
     description:
-      'Reach out to someone you have not spoken with in a while and ask how they are really doing.',
-    category: 'Friends & Family',
+      'Reach out to a friend you have not spoken with in a while and ask how they are really doing.',
+    category: 'Friendship',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -73,7 +83,7 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Pick Up Stray Litter',
     description:
       'Safely pick up at least five pieces of litter in your neighborhood or local park and dispose of them properly.',
-    category: 'Environment',
+    category: 'Nature',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -83,7 +93,7 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Share a Warm Drink',
     description:
       'Buy or make a coffee, tea, or snack for a coworker, classmate, or neighbor.',
-    category: 'Community',
+    category: 'Helping Others',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -103,17 +113,17 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Help With a Chore',
     description:
       'Take over a household or shared chore without being asked so someone else can rest.',
-    category: 'Friends & Family',
+    category: 'Helping Others',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
   },
   {
     id: 'challenge-10',
-    title: 'Practice Self-Compassion',
+    title: 'Put Out Fresh Water for Birds',
     description:
-      'Take 15 minutes for a screen-free break and speak to yourself with the same kindness you offer a friend.',
-    category: 'Self-Kindness',
+      'Place a clean, shallow bowl of fresh water outside for local birds or stray animals.',
+    category: 'Animals',
     difficulty: 'Easy',
     karmaPoints: 15,
     isCompleted: false,
@@ -143,7 +153,7 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Reduce Single-Use Plastic',
     description:
       'Go the entire day using reusable bags, bottles, and containers instead of single-use plastics.',
-    category: 'Environment',
+    category: 'Nature',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -152,8 +162,8 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     id: 'challenge-14',
     title: 'Listen Without Interrupting',
     description:
-      'Have a conversation today where you focus completely on listening without checking your phone or interrupting.',
-    category: 'Friends & Family',
+      'Have a conversation with a friend today where you focus completely on listening without checking your phone.',
+    category: 'Friendship',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -173,17 +183,17 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
     title: 'Plant or Water Something Green',
     description:
       'Water a neglected plant, plant seeds, or care for a green space in your home or community.',
-    category: 'Environment',
+    category: 'Nature',
     difficulty: 'Easy',
     karmaPoints: 15,
     isCompleted: false,
   },
   {
     id: 'challenge-17',
-    title: 'Call a Relative',
+    title: 'Feed or Comfort a Pet',
     description:
-      'Call a parent, grandparent, or relative just to hear their voice and catch up.',
-    category: 'Friends & Family',
+      'Spend extra quality time playing with, grooming, or donating treats to a pet or local animal shelter.',
+    category: 'Animals',
     difficulty: 'Medium',
     karmaPoints: 25,
     isCompleted: false,
@@ -200,20 +210,20 @@ export const KINDNESS_CHALLENGES: KindnessChallenge[] = [
   },
   {
     id: 'challenge-19',
-    title: 'Forgive a Small Mistake',
+    title: 'Celebrate a Friend’s Win',
     description:
-      'Let go of a minor frustration today—whether toward yourself or someone else—with patience and grace.',
-    category: 'Self-Kindness',
-    difficulty: 'Medium',
-    karmaPoints: 25,
+      'Send a voice note or message cheering on a friend’s recent achievement, big or small.',
+    category: 'Friendship',
+    difficulty: 'Easy',
+    karmaPoints: 15,
     isCompleted: false,
   },
   {
     id: 'challenge-20',
     title: 'Cook or Share a Meal',
     description:
-      'Prepare a meal or baked treat and share it with a neighbor, friend, or family member.',
-    category: 'Friends & Family',
+      'Prepare a meal or baked treat and share it with a neighbor, friend, or someone in need.',
+    category: 'Helping Others',
     difficulty: 'Hard',
     karmaPoints: 40,
     isCompleted: false,

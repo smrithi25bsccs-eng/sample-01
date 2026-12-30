@@ -12,7 +12,11 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { KINDNESS_CHALLENGES } from '../utils/challenges';
+import {
+  CHALLENGE_CATEGORIES,
+  type ChallengeCategory,
+  KINDNESS_CHALLENGES,
+} from '../utils/challenges';
 import { borderRadius, colors, spacing, typography } from '../utils/theme';
 
 const KARMA_PROGRESS_KEY = '@kindnesskarma:progress';
@@ -73,12 +77,19 @@ export default function HomeScreen() {
   const [karmaPoints, setKarmaPoints] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<
+    ChallengeCategory | 'All'
+  >('All');
 
   const todayKey = useMemo(() => getTodayKey(), []);
   const dayIndex = useMemo(() => getDayIndex(), []);
   const dailyQuote = DAILY_QUOTES[dayIndex % DAILY_QUOTES.length];
+  const filteredChallenges = useMemo(() => {
+    if (selectedCategory === 'All') return KINDNESS_CHALLENGES;
+    return KINDNESS_CHALLENGES.filter((c) => c.category === selectedCategory);
+  }, [selectedCategory]);
   const todaysChallenge =
-    KINDNESS_CHALLENGES[dayIndex % KINDNESS_CHALLENGES.length];
+    filteredChallenges[dayIndex % filteredChallenges.length];
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'Friend';
 
   useEffect(() => {
@@ -196,6 +207,39 @@ export default function HomeScreen() {
           <Text style={styles.quoteText}>&ldquo;{dailyQuote.text}&rdquo;</Text>
           <Text style={styles.quoteAuthor}>— {dailyQuote.author}</Text>
         </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          testID="category-filter-row"
+        >
+          {(['All', ...CHALLENGE_CATEGORIES] as const).map((category) => {
+            const isSelected = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(category)}
+                style={[
+                  styles.filterChip,
+                  isSelected && styles.filterChipSelected,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                testID={`category-filter-${category}`}
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    isSelected && styles.filterChipTextSelected,
+                  ]}
+                >
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         <View style={styles.challengeCard} testID="todays-challenge-card">
           <View style={styles.challengeHeader}>
@@ -406,6 +450,30 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizes.sm,
     color: colors.pink,
     fontWeight: typography.fontWeights.semibold,
+  },
+  filterRow: {
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  filterChip: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.full,
+  },
+  filterChipSelected: {
+    backgroundColor: colors.purple,
+    borderColor: colors.purple,
+  },
+  filterChipText: {
+    fontSize: typography.fontSizes.xs,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.textSecondary,
+  },
+  filterChipTextSelected: {
+    color: colors.white,
   },
   challengeCard: {
     backgroundColor: colors.white,
