@@ -74,9 +74,13 @@ function getDayIndex(): number {
 
 export interface HomeScreenProps {
   onLogKindness?: () => void;
+  onViewHistory?: () => void;
 }
 
-export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
+export default function HomeScreen({
+  onLogKindness,
+  onViewHistory,
+}: HomeScreenProps) {
   const { user, logout } = useAuth();
   const {
     karmaPoints,
@@ -165,6 +169,21 @@ export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
           </View>
 
           <View style={styles.topBarActions}>
+            {onViewHistory && (
+              <Pressable
+                onPress={onViewHistory}
+                style={({ pressed }) => [
+                  styles.logoutChip,
+                  pressed && styles.logoutChipPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Activity History"
+                testID="history-button"
+              >
+                <Text style={styles.logoutChipText}>History</Text>
+              </Pressable>
+            )}
+
             {onLogKindness && (
               <Pressable
                 onPress={onLogKindness}
