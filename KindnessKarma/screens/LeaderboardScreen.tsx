@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import FadeInView from '../components/FadeInView';
 import { useAuth } from '../context/AuthContext';
 import { useKarma } from '../context/KarmaContext';
 import { supabase } from '../utils/supabase';
@@ -217,7 +218,8 @@ export default function LeaderboardScreen({ onBack }: LeaderboardScreenProps) {
             })}
           </View>
 
-          <View style={styles.leaderboardCard}>
+          <FadeInView>
+            <View style={styles.leaderboardCard}>
             {rankedEntries.map((entry, index) => (
               <View
                 key={entry.id}
@@ -238,6 +240,7 @@ export default function LeaderboardScreen({ onBack }: LeaderboardScreenProps) {
               </View>
             ))}
           </View>
+          </FadeInView>
 
           <View style={styles.badgesSection}>
             <Text style={styles.sectionTitle}>Achievement Badges</Text>

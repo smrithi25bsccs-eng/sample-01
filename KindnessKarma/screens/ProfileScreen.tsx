@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import AppInput from '../components/AppInput';
+import FadeInView from '../components/FadeInView';
 import { useAuth } from '../context/AuthContext';
 import { useKarma } from '../context/KarmaContext';
 import { supabase } from '../utils/supabase';
@@ -137,7 +138,8 @@ export default function ProfileScreen({ onBack }: ProfileScreenProps) {
             </Pressable>
           )}
 
-          <View style={styles.profileCard}>
+          <FadeInView>
+            <View style={styles.profileCard}>
             {user?.avatarUrl ? (
               <Image
                 source={{ uri: user.avatarUrl }}
@@ -165,7 +167,8 @@ export default function ProfileScreen({ onBack }: ProfileScreenProps) {
                 <Text style={styles.editButtonText}>Edit Profile</Text>
               </Pressable>
             )}
-          </View>
+            </View>
+          </FadeInView>
 
           {isEditing && (
             <View style={styles.editCard} testID="profile-edit-form">

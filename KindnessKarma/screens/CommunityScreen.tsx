@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import EmptyState from '../components/EmptyState';
+import FadeInView from '../components/FadeInView';
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_ACTIVITY_POINTS } from '../context/KarmaContext';
 import {
@@ -260,12 +262,20 @@ export default function CommunityScreen({ onBack }: CommunityScreenProps) {
           </View>
 
           <View style={styles.feedList}>
-            {filteredActivities.map((item) => (
-              <View
-                key={item.id}
-                style={styles.postCard}
-                testID={`community-post-${item.id}`}
-              >
+            {filteredActivities.length === 0 ? (
+              <EmptyState
+                icon="🌱"
+                title="No activities in this category yet"
+                description="Try another category filter or log your own act of kindness!"
+                testID="community-empty-state"
+              />
+            ) : (
+              filteredActivities.map((item, index) => (
+                <FadeInView key={item.id} delay={Math.min(index * 40, 200)}>
+                  <View
+                    style={styles.postCard}
+                    testID={`community-post-${item.id}`}
+                  >
                 <View style={styles.postHeader}>
                   <View style={styles.userRow}>
                     <View style={styles.avatar}>
@@ -289,8 +299,10 @@ export default function CommunityScreen({ onBack }: CommunityScreenProps) {
                 <View style={styles.postFooter}>
                   <Text style={styles.categoryTag}>{item.category}</Text>
                 </View>
-              </View>
-            ))}
+                  </View>
+                </FadeInView>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
