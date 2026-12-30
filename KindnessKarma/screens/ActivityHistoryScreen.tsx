@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_ACTIVITY_POINTS } from '../context/KarmaContext';
+import { supabase } from '../utils/supabase';
 import { borderRadius, colors, spacing, typography } from '../utils/theme';
 import type { LoggedKindnessActivity } from './LogKindnessScreen';
 
@@ -58,13 +59,53 @@ export default function ActivityHistoryScreen({
   const { user } = useAuth();
   const [activities, setActivities] = useState<LoggedKindnessActivity[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<HistoryFilter>('Weekly');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     const storageKey = `${LOGGED_ACTIVITIES_KEY}:${user?.id ?? 'guest'}`;
 
     const loadActivities = async () => {
+      setIsLoading(true);
+      setLoadError(null);
       try {
+        if (supabase && user?.id) {
+          const { data, error } = await supabase
+            .from('kindness_activities')
+            .select(
+              'id, title, description, category, activity_date, approx_latitude, approx_longitude, created_at'
+            )
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false });
+
+          if (!error && data && isMounted) {
+            const mapped: LoggedKindnessActivity[] = data.map((row) => ({
+              id: String(row.id),
+              title: row.title,
+              description: row.description,
+              category: row.category,
+              date: row.activity_date,
+              createdAt: row.created_at,
+              ...(typeof row.approx_latitude === 'number' &&
+              typeof row.approx_longitude === 'number'
+                ? {
+                    location: {
+                      latitude: row.approx_latitude,
+                      longitude: row.approx_longitude,
+                    },
+                  }
+                : {}),
+            }));
+            setActivities(mapped);
+            await AsyncStorage.setItem(storageKey, JSON.stringify(mapped));
+            return;
+          }
+          if (error) {
+            setLoadError('Unable to sync with server. Showing offline history.');
+          }
+        }
+
         const raw = await AsyncStorage.getItem(storageKey);
         if (!raw || !isMounted) return;
         const parsed = JSON.parse(raw) as LoggedKindnessActivity[];
@@ -72,7 +113,11 @@ export default function ActivityHistoryScreen({
           setActivities(parsed);
         }
       } catch {
-        // Ignore storage read errors
+        if (isMounted) {
+          setLoadError('Unable to load activity history.');
+        }
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     };
 

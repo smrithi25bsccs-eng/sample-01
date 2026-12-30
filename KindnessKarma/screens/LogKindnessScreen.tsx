@@ -19,6 +19,7 @@ import {
   DEFAULT_ACTIVITY_POINTS,
   useKarma,
 } from '../context/KarmaContext';
+import { supabase } from '../utils/supabase';
 import {
   CHALLENGE_CATEGORIES,
   type ChallengeCategory,
@@ -162,6 +163,22 @@ export default function LogKindnessScreen({
         storageKey,
         JSON.stringify([newActivity, ...existing])
       );
+      if (supabase && user?.id) {
+        const { error: remoteError } = await supabase
+          .from('kindness_activities')
+          .insert({
+            user_id: user.id,
+            title: newActivity.title,
+            description: newActivity.description,
+            category: newActivity.category,
+            activity_date: newActivity.date,
+            approx_latitude: newActivity.location?.latitude ?? null,
+            approx_longitude: newActivity.location?.longitude ?? null,
+          });
+        if (remoteError) {
+          // Saved locally; continue gracefully
+        }
+      }
       const awarded = await awardActivityPoints(
         newActivity.id,
         DEFAULT_ACTIVITY_POINTS

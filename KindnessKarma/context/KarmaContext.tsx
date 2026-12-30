@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { supabase } from '../utils/supabase';
 
 const KARMA_STORAGE_KEY = '@kindnesskarma:karma';
 export const DEFAULT_ACTIVITY_POINTS = 20;
@@ -24,6 +25,8 @@ interface StoredKarmaState {
 interface KarmaContextValue {
   karmaPoints: number;
   currentStreak: number;
+  isSyncing: boolean;
+  syncError: string | null;
   isChallengeCompleted: (challengeId: string) => boolean;
   isChallengeUnlocked: (requiredKarma: number) => boolean;
   awardChallengePoints: (challengeId: string, points: number) => Promise<boolean>;
@@ -60,45 +63,86 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
   const [rewardedActivityIds, setRewardedActivityIds] = useState<string[]>([]);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [lastActivityDate, setLastActivityDate] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
     const loadKarma = async () => {
+      setIsSyncing(true);
+      setSyncError(null);
       try {
         const raw = await AsyncStorage.getItem(storageKey);
-        if (!raw || !isMounted) {
-          if (isMounted) {
-            setKarmaPoints(0);
-            setCompletedChallengeIds([]);
-            setRewardedActivityIds([]);
-            setCurrentStreak(0);
-            setLastActivityDate(null);
-          }
-          return;
+        if (raw && isMounted) {
+          const parsed = JSON.parse(raw) as Partial<StoredKarmaState>;
+          setKarmaPoints(
+            typeof parsed.karmaPoints === 'number' ? parsed.karmaPoints : 0
+          );
+          setCompletedChallengeIds(
+            parsed.completedDate === todayKey &&
+              Array.isArray(parsed.completedChallengeIds)
+              ? parsed.completedChallengeIds
+              : []
+          );
+          setRewardedActivityIds(
+            Array.isArray(parsed.rewardedActivityIds)
+              ? parsed.rewardedActivityIds
+              : []
+          );
+
+          const storedLastDate =
+            typeof parsed.lastActivityDate === 'string'
+              ? parsed.lastActivityDate
+              : null;
+          const storedStreak =
+            typeof parsed.currentStreak === 'number' ? parsed.currentStreak : 0;
+          const isStreakActive =
+            storedLastDate === todayKey || storedLastDate === yesterdayKey;
+
+          setLastActivityDate(storedLastDate);
+          setCurrentStreak(isStreakActive ? storedStreak : 0);
+        } else if (isMounted) {
+          setKarmaPoints(0);
+          setCompletedChallengeIds([]);
+          setRewardedActivityIds([]);
+          setCurrentStreak(0);
+          setLastActivityDate(null);
         }
-        const parsed = JSON.parse(raw) as Partial<StoredKarmaState>;
-        setKarmaPoints(typeof parsed.karmaPoints === 'number' ? parsed.karmaPoints : 0);
-        setCompletedChallengeIds(
-          parsed.completedDate === todayKey && Array.isArray(parsed.completedChallengeIds)
-            ? parsed.completedChallengeIds
-            : []
-        );
-        setRewardedActivityIds(
-          Array.isArray(parsed.rewardedActivityIds) ? parsed.rewardedActivityIds : []
-        );
 
-        const storedLastDate =
-          typeof parsed.lastActivityDate === 'string' ? parsed.lastActivityDate : null;
-        const storedStreak =
-          typeof parsed.currentStreak === 'number' ? parsed.currentStreak : 0;
-        const isStreakActive =
-          storedLastDate === todayKey || storedLastDate === yesterdayKey;
+        if (supabase && user?.id) {
+          const { data, error } = await supabase
+            .from('karma_stats')
+            .select('karma_points, current_streak, last_activity_date')
+            .eq('user_id', user.id)
+            .maybeSingle();
 
-        setLastActivityDate(storedLastDate);
-        setCurrentStreak(isStreakActive ? storedStreak : 0);
+          if (error) throw error;
+          if (data && isMounted) {
+            const remotePoints =
+              typeof data.karma_points === 'number' ? data.karma_points : 0;
+            const remoteLastDate =
+              typeof data.last_activity_date === 'string'
+                ? data.last_activity_date
+                : null;
+            const remoteStreak =
+              typeof data.current_streak === 'number'
+                ? data.current_streak
+                : 0;
+            const isRemoteStreakActive =
+              remoteLastDate === todayKey || remoteLastDate === yesterdayKey;
+
+            setKarmaPoints(remotePoints);
+            setLastActivityDate(remoteLastDate);
+            setCurrentStreak(isRemoteStreakActive ? remoteStreak : 0);
+          }
+        }
       } catch {
-        // Ignore storage read errors
+        if (isMounted) {
+          setSyncError('Unable to sync karma with server. Using offline data.');
+        }
+      } finally {
+        if (isMounted) setIsSyncing(false);
       }
     };
 
@@ -113,11 +157,25 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
     async (next: StoredKarmaState) => {
       try {
         await AsyncStorage.setItem(storageKey, JSON.stringify(next));
+        if (supabase && user?.id) {
+          const { error } = await supabase.from('karma_stats').upsert({
+            user_id: user.id,
+            karma_points: next.karmaPoints,
+            current_streak: next.currentStreak,
+            last_activity_date: next.lastActivityDate,
+            updated_at: new Date().toISOString(),
+          });
+          if (error) {
+            setSyncError('Saved locally; server sync will retry later.');
+          } else {
+            setSyncError(null);
+          }
+        }
       } catch {
-        // Keep optimistic state if persistence fails
+        setSyncError('Saved locally; server sync failed.');
       }
     },
-    [storageKey]
+    [storageKey, user?.id]
   );
 
   const computeNextStreak = useCallback((): number => {
@@ -222,6 +280,8 @@ export function KarmaProvider({ children }: { children: React.ReactNode }) {
       value={{
         karmaPoints,
         currentStreak,
+        isSyncing,
+        syncError,
         isChallengeCompleted,
         isChallengeUnlocked,
         awardChallengePoints,

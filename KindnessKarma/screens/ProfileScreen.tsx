@@ -14,6 +14,7 @@ import {
 import AppInput from '../components/AppInput';
 import { useAuth } from '../context/AuthContext';
 import { useKarma } from '../context/KarmaContext';
+import { supabase } from '../utils/supabase';
 import { KINDNESS_CHALLENGES } from '../utils/challenges';
 import { borderRadius, colors, spacing, typography } from '../utils/theme';
 
@@ -45,6 +46,18 @@ export default function ProfileScreen({ onBack }: ProfileScreenProps) {
 
     const loadActivityCount = async () => {
       try {
+        if (supabase && user?.id) {
+          const { count, error } = await supabase
+            .from('kindness_activities')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', user.id);
+
+          if (!error && typeof count === 'number' && isMounted) {
+            setActivityCount(count);
+            return;
+          }
+        }
+
         const raw = await AsyncStorage.getItem(storageKey);
         if (!raw || !isMounted) return;
         const parsed = JSON.parse(raw);

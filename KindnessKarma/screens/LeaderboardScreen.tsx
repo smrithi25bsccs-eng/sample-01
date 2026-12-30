@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useKarma } from '../context/KarmaContext';
+import { supabase } from '../utils/supabase';
 import { borderRadius, colors, spacing, typography } from '../utils/theme';
 import type { LoggedKindnessActivity } from './LogKindnessScreen';
 
@@ -72,6 +73,27 @@ export default function LeaderboardScreen({ onBack }: LeaderboardScreenProps) {
 
     const loadActivities = async () => {
       try {
+        if (supabase && user?.id) {
+          const { data, error } = await supabase
+            .from('kindness_activities')
+            .select('id, title, description, category, activity_date, created_at')
+            .eq('user_id', user.id);
+
+          if (!error && data && isMounted) {
+            setActivities(
+              data.map((row) => ({
+                id: String(row.id),
+                title: row.title,
+                description: row.description,
+                category: row.category,
+                date: row.activity_date,
+                createdAt: row.created_at,
+              }))
+            );
+            return;
+          }
+        }
+
         const raw = await AsyncStorage.getItem(storageKey);
         if (!raw || !isMounted) return;
         const parsed = JSON.parse(raw) as LoggedKindnessActivity[];
