@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -8,6 +9,7 @@ import {
   ScrollView,
   StatusBar as RNStatusBar,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -32,6 +34,14 @@ export interface LoggedKindnessActivity {
   category: ChallengeCategory;
   date: string;
   createdAt: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+  };
+}
+
+function approximateCoordinate(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 export interface LogKindnessScreenProps {
@@ -62,7 +72,52 @@ export default function LogKindnessScreen({
     description?: string;
     date?: string;
   }>({});
+  const [shareLocation, setShareLocation] = useState(false);
+  const [sharedLocation, setSharedLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const handleToggleLocation = async (enabled: boolean) => {
+    if (!enabled) {
+      setShareLocation(false);
+      setSharedLocation(null);
+      setLocationStatus(null);
+      return;
+    }
+
+    setShareLocation(true);
+    setLocationStatus('Requesting approximate location...');
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setShareLocation(false);
+        setSharedLocation(null);
+        setLocationStatus(
+          'Location permission denied. Activity will be saved without location.'
+        );
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setSharedLocation({
+        latitude: approximateCoordinate(position.coords.latitude),
+        longitude: approximateCoordinate(position.coords.longitude),
+      });
+      setLocationStatus('Approximate area (~1 km) ready to share.');
+    } catch {
+      setShareLocation(false);
+      setSharedLocation(null);
+      setLocationStatus(
+        'Unable to fetch location. Activity will be saved without location.'
+      );
+    }
+  };
 
   const validate = () => {
     const nextErrors: {
@@ -96,6 +151,7 @@ export default function LogKindnessScreen({
       category,
       date: date.trim(),
       createdAt: new Date().toISOString(),
+      ...(sharedLocation ? { location: sharedLocation } : {}),
     };
 
     const storageKey = `${LOGGED_ACTIVITIES_KEY}:${user?.id ?? 'guest'}`;
@@ -114,6 +170,9 @@ export default function LogKindnessScreen({
       setTitle('');
       setDescription('');
       setDate(getTodayDateString());
+      setShareLocation(false);
+      setSharedLocation(null);
+      setLocationStatus(null);
       onSaved?.(newActivity);
 
       Alert.alert(
@@ -233,6 +292,33 @@ export default function LogKindnessScreen({
             testID="log-date-input"
           />
 
+          <View style={styles.locationCard}>
+            <View style={styles.locationHeader}>
+              <View style={styles.locationTextGroup}>
+                <Text style={styles.locationTitle}>
+                  Share approximate location
+                </Text>
+                <Text style={styles.locationSubtitle}>
+                  Optional. Only your approximate area (~1 km) is shown on the
+                  community map.
+                </Text>
+              </View>
+              <Switch
+                value={shareLocation}
+                onValueChange={handleToggleLocation}
+                trackColor={{ false: colors.border, true: colors.purple }}
+                thumbColor={colors.white}
+                accessibilityLabel="Share approximate location"
+                testID="log-location-switch"
+              />
+            </View>
+            {locationStatus && (
+              <Text style={styles.locationStatus} testID="log-location-status">
+                {locationStatus}
+              </Text>
+            )}
+          </View>
+
           <Pressable
             onPress={handleSave}
             disabled={isSaving}
@@ -333,6 +419,39 @@ const styles = StyleSheet.create({
   },
   categoryChipTextSelected: {
     color: colors.white,
+  },
+  locationCard: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  locationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  locationTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  locationTitle: {
+    fontSize: typography.fontSizes.sm,
+    fontWeight: typography.fontWeights.semibold,
+    color: colors.text,
+  },
+  locationSubtitle: {
+    fontSize: typography.fontSizes.xs,
+    color: colors.textSecondary,
+    lineHeight: typography.lineHeights.normal,
+  },
+  locationStatus: {
+    fontSize: typography.fontSizes.xs,
+    color: colors.purple,
+    fontWeight: typography.fontWeights.medium,
   },
   submitButton: {
     width: '100%',

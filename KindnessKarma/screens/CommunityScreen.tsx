@@ -142,7 +142,7 @@ export default function CommunityScreen({ onBack }: CommunityScreenProps) {
           description: item.description,
           category: item.category,
           karmaPoints: DEFAULT_ACTIVITY_POINTS,
-          location: {
+          location: item.location ?? {
             latitude: DEFAULT_MAP_REGION.latitude + (index % 3) * 0.0025,
             longitude: DEFAULT_MAP_REGION.longitude - (index % 2) * 0.0025,
           },
