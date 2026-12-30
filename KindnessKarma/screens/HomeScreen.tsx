@@ -75,11 +75,13 @@ function getDayIndex(): number {
 export interface HomeScreenProps {
   onLogKindness?: () => void;
   onViewHistory?: () => void;
+  onOpenReminders?: () => void;
 }
 
 export default function HomeScreen({
   onLogKindness,
   onViewHistory,
+  onOpenReminders,
 }: HomeScreenProps) {
   const { user, logout } = useAuth();
   const {
@@ -169,6 +171,21 @@ export default function HomeScreen({
           </View>
 
           <View style={styles.topBarActions}>
+            {onOpenReminders && (
+              <Pressable
+                onPress={onOpenReminders}
+                style={({ pressed }) => [
+                  styles.logoutChip,
+                  pressed && styles.logoutChipPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Reminders"
+                testID="reminders-button"
+              >
+                <Text style={styles.logoutChipText}>Reminders</Text>
+              </Pressable>
+            )}
+
             {onViewHistory && (
               <Pressable
                 onPress={onViewHistory}

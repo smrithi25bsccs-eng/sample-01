@@ -3,11 +3,13 @@ import React from 'react';
 import ActivityHistoryScreen from '../screens/ActivityHistoryScreen';
 import HomeScreen from '../screens/HomeScreen';
 import LogKindnessScreen from '../screens/LogKindnessScreen';
+import RemindersScreen from '../screens/RemindersScreen';
 
 export type AppStackParamList = {
   Home: undefined;
   LogKindness: undefined;
   ActivityHistory: undefined;
+  Reminders: undefined;
 };
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
@@ -20,6 +22,7 @@ export default function AppStack() {
           <HomeScreen
             onLogKindness={() => navigation.navigate('LogKindness')}
             onViewHistory={() => navigation.navigate('ActivityHistory')}
+            onOpenReminders={() => navigation.navigate('Reminders')}
           />
         )}
       </Stack.Screen>
@@ -31,6 +34,11 @@ export default function AppStack() {
       <Stack.Screen name="ActivityHistory">
         {({ navigation }) => (
           <ActivityHistoryScreen onBack={() => navigation.goBack()} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="Reminders">
+        {({ navigation }) => (
+          <RemindersScreen onBack={() => navigation.goBack()} />
         )}
       </Stack.Screen>
     </Stack.Navigator>
