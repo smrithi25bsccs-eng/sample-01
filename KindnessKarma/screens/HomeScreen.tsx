@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Image,
   type ImageStyle,
   Platform,
@@ -75,7 +76,7 @@ function getDayIndex(): number {
 export default function HomeScreen() {
   const { user, logout } = useAuth();
   const [karmaPoints, setKarmaPoints] = useState(0);
-  const [isCompleted, setIsCompleted] = useState(false);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<
     ChallengeCategory | 'All'
@@ -90,6 +91,7 @@ export default function HomeScreen() {
   }, [selectedCategory]);
   const todaysChallenge =
     filteredChallenges[dayIndex % filteredChallenges.length];
+  const isCompleted = completedIds.includes(todaysChallenge.id);
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'Friend';
 
   useEffect(() => {
@@ -103,11 +105,16 @@ export default function HomeScreen() {
         const parsed = JSON.parse(raw) as {
           karmaPoints?: number;
           completedDate?: string;
+          completedIds?: string[];
         };
         if (typeof parsed.karmaPoints === 'number') {
           setKarmaPoints(parsed.karmaPoints);
         }
-        setIsCompleted(parsed.completedDate === todayKey);
+        if (parsed.completedDate === todayKey && Array.isArray(parsed.completedIds)) {
+          setCompletedIds(parsed.completedIds);
+        } else {
+          setCompletedIds([]);
+        }
       } catch {
         // Ignore storage read errors and start with default progress
       }
@@ -121,11 +128,18 @@ export default function HomeScreen() {
   }, [todayKey, user?.id]);
 
   const handleCompleteChallenge = async () => {
-    if (isCompleted) return;
+    if (completedIds.includes(todaysChallenge.id)) {
+      Alert.alert(
+        'Already Completed',
+        'You have already completed this challenge today!'
+      );
+      return;
+    }
 
     const updatedPoints = karmaPoints + todaysChallenge.karmaPoints;
+    const updatedCompletedIds = [...completedIds, todaysChallenge.id];
     setKarmaPoints(updatedPoints);
-    setIsCompleted(true);
+    setCompletedIds(updatedCompletedIds);
 
     const storageKey = `${KARMA_PROGRESS_KEY}:${user?.id ?? 'guest'}`;
     try {
@@ -134,11 +148,17 @@ export default function HomeScreen() {
         JSON.stringify({
           karmaPoints: updatedPoints,
           completedDate: todayKey,
+          completedIds: updatedCompletedIds,
         })
       );
     } catch {
       // Keep optimistic UI state if persistence fails
     }
+
+    Alert.alert(
+      'Challenge Completed!',
+      `You earned +${todaysChallenge.karmaPoints} Karma Points for "${todaysChallenge.title}".`
+    );
   };
 
   const handleLogout = async () => {
