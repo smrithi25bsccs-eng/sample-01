@@ -8,6 +8,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string;
 }
 
 interface StoredUser extends AuthUser {
@@ -30,6 +31,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
+  updateProfile: (payload: { name: string; avatarUrl?: string }) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       id: matched.id,
       name: matched.name,
       email: matched.email,
+      ...(matched.avatarUrl ? { avatarUrl: matched.avatarUrl } : {}),
     };
 
     await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
@@ -124,13 +127,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(sessionUser);
   };
 
+  const updateProfile = async ({
+    name,
+    avatarUrl,
+  }: {
+    name: string;
+    avatarUrl?: string;
+  }) => {
+    if (!user) return;
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      throw new Error('Username cannot be empty.');
+    }
+    const trimmedAvatar = avatarUrl?.trim();
+
+    const updatedUser: AuthUser = {
+      ...user,
+      name: trimmedName,
+      avatarUrl: trimmedAvatar || undefined,
+    };
+
+    const users = await readUsers();
+    const updatedUsers = users.map((item) =>
+      item.id === user.id
+        ? { ...item, name: trimmedName, avatarUrl: trimmedAvatar || undefined }
+        : item
+    );
+
+    await AsyncStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers));
+    await AsyncStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify(updatedUser)
+    );
+    setUser(updatedUser);
+  };
+
   const logout = async () => {
     await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, login, register, updateProfile, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

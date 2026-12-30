@@ -4,6 +4,7 @@ import ActivityHistoryScreen from '../screens/ActivityHistoryScreen';
 import CommunityScreen from '../screens/CommunityScreen';
 import HomeScreen from '../screens/HomeScreen';
 import LogKindnessScreen from '../screens/LogKindnessScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 import RemindersScreen from '../screens/RemindersScreen';
 
 export type AppStackParamList = {
@@ -12,6 +13,7 @@ export type AppStackParamList = {
   ActivityHistory: undefined;
   Reminders: undefined;
   Community: undefined;
+  Profile: undefined;
 };
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
@@ -47,6 +49,11 @@ export default function AppStack() {
       <Stack.Screen name="Community">
         {({ navigation }) => (
           <CommunityScreen onBack={() => navigation.goBack()} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="Profile">
+        {({ navigation }) => (
+          <ProfileScreen onBack={() => navigation.goBack()} />
         )}
       </Stack.Screen>
     </Stack.Navigator>
