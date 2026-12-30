@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Image,
+  type ImageStyle,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +16,7 @@ import { KINDNESS_CHALLENGES } from '../utils/challenges';
 import { borderRadius, colors, spacing, typography } from '../utils/theme';
 
 const KARMA_PROGRESS_KEY = '@kindnesskarma:progress';
+const challengeIllustration = require('../assets/welcome-illustration.png');
 
 interface DailyQuote {
   text: string;
@@ -217,6 +220,15 @@ export default function HomeScreen() {
             </View>
           </View>
 
+          <View style={styles.challengeIllustrationWrapper}>
+            <Image
+              source={challengeIllustration}
+              style={challengeIllustrationStyle}
+              resizeMode="contain"
+              accessibilityLabel="Daily kindness challenge illustration"
+            />
+          </View>
+
           <Text style={styles.challengeTitle}>{todaysChallenge.title}</Text>
           <Text style={styles.challengeDescription}>
             {todaysChallenge.description}
@@ -249,7 +261,7 @@ export default function HomeScreen() {
               testID="complete-challenge-button"
             >
               <Text style={styles.completeButtonText}>
-                {isCompleted ? 'Completed ✓' : 'Mark Complete'}
+                {isCompleted ? 'Challenge Completed ✓' : 'Complete Challenge'}
               </Text>
             </Pressable>
           </View>
@@ -258,6 +270,11 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+const challengeIllustrationStyle: ImageStyle = {
+  width: '100%',
+  height: '100%',
+};
 
 const topSafePadding =
   Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? spacing.lg) : spacing.xxl;
@@ -402,6 +419,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  challengeIllustrationWrapper: {
+    width: '100%',
+    height: 150,
+    backgroundColor: '#F6F4FF',
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.sm,
   },
   statusBadge: {
     paddingHorizontal: spacing.sm + 2,
