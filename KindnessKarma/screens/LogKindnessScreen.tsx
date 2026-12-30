@@ -14,6 +14,10 @@ import {
 import AppInput from '../components/AppInput';
 import { useAuth } from '../context/AuthContext';
 import {
+  DEFAULT_ACTIVITY_POINTS,
+  useKarma,
+} from '../context/KarmaContext';
+import {
   CHALLENGE_CATEGORIES,
   type ChallengeCategory,
 } from '../utils/challenges';
@@ -48,6 +52,7 @@ export default function LogKindnessScreen({
   onSaved,
 }: LogKindnessScreenProps) {
   const { user } = useAuth();
+  const { awardActivityPoints } = useKarma();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<ChallengeCategory>('Helping Others');
@@ -101,6 +106,10 @@ export default function LogKindnessScreen({
         storageKey,
         JSON.stringify([newActivity, ...existing])
       );
+      const awarded = await awardActivityPoints(
+        newActivity.id,
+        DEFAULT_ACTIVITY_POINTS
+      );
 
       setTitle('');
       setDescription('');
@@ -109,7 +118,9 @@ export default function LogKindnessScreen({
 
       Alert.alert(
         'Kindness Logged!',
-        `"${newActivity.title}" has been saved.`
+        awarded
+          ? `"${newActivity.title}" saved! You earned +${DEFAULT_ACTIVITY_POINTS} Karma Points.`
+          : `"${newActivity.title}" has been saved.`
       );
     } catch {
       Alert.alert('Save Failed', 'Unable to save your kindness activity.');
