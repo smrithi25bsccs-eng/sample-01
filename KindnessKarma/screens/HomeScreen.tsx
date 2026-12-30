@@ -73,7 +73,11 @@ function getDayIndex(): number {
   return Math.floor(diff / (1000 * 60 * 60 * 24));
 }
 
-export default function HomeScreen() {
+export interface HomeScreenProps {
+  onLogKindness?: () => void;
+}
+
+export default function HomeScreen({ onLogKindness }: HomeScreenProps) {
   const { user, logout } = useAuth();
   const [karmaPoints, setKarmaPoints] = useState(0);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
@@ -181,21 +185,38 @@ export default function HomeScreen() {
             <Text style={styles.brandPillText}>KindnessKarma</Text>
           </View>
 
-          <Pressable
-            onPress={handleLogout}
-            disabled={isLoggingOut}
-            style={({ pressed }) => [
-              styles.logoutChip,
-              pressed && styles.logoutChipPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Logout"
-            testID="logout-button"
-          >
-            <Text style={styles.logoutChipText}>
-              {isLoggingOut ? 'Signing out...' : 'Logout'}
-            </Text>
-          </Pressable>
+          <View style={styles.topBarActions}>
+            {onLogKindness && (
+              <Pressable
+                onPress={onLogKindness}
+                style={({ pressed }) => [
+                  styles.logChip,
+                  pressed && styles.logoutChipPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Log Kindness"
+                testID="log-kindness-button"
+              >
+                <Text style={styles.logChipText}>+ Log Kindness</Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={handleLogout}
+              disabled={isLoggingOut}
+              style={({ pressed }) => [
+                styles.logoutChip,
+                pressed && styles.logoutChipPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Logout"
+              testID="logout-button"
+            >
+              <Text style={styles.logoutChipText}>
+                {isLoggingOut ? 'Signing out...' : 'Logout'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.greetingSection}>
@@ -358,6 +379,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  logChip: {
+    backgroundColor: colors.purple,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.full,
+  },
+  logChipText: {
+    color: colors.white,
+    fontSize: typography.fontSizes.xs,
+    fontWeight: typography.fontWeights.semibold,
   },
   brandPill: {
     backgroundColor: '#EFEAFF',
