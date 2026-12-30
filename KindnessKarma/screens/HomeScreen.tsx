@@ -76,12 +76,14 @@ export interface HomeScreenProps {
   onLogKindness?: () => void;
   onViewHistory?: () => void;
   onOpenReminders?: () => void;
+  onOpenCommunity?: () => void;
 }
 
 export default function HomeScreen({
   onLogKindness,
   onViewHistory,
   onOpenReminders,
+  onOpenCommunity,
 }: HomeScreenProps) {
   const { user, logout } = useAuth();
   const {
@@ -171,6 +173,21 @@ export default function HomeScreen({
           </View>
 
           <View style={styles.topBarActions}>
+            {onOpenCommunity && (
+              <Pressable
+                onPress={onOpenCommunity}
+                style={({ pressed }) => [
+                  styles.logoutChip,
+                  pressed && styles.logoutChipPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Community"
+                testID="community-button"
+              >
+                <Text style={styles.logoutChipText}>Community</Text>
+              </Pressable>
+            )}
+
             {onOpenReminders && (
               <Pressable
                 onPress={onOpenReminders}
